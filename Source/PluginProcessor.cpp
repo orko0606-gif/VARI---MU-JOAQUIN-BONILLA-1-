@@ -3,8 +3,9 @@
 
 VariMu670AudioProcessor::VariMu670AudioProcessor()
     : AudioProcessor (BusesProperties()
-                        .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
-                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+                        .withInput  ("Input",     juce::AudioChannelSet::stereo(), true)
+                        .withOutput ("Output",    juce::AudioChannelSet::stereo(), true)
+                        .withInput  ("Sidechain", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "Parameters", createParameterLayout()),
       presetManager (apvts)
 {
@@ -21,8 +22,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout VariMu670AudioProcessor::cre
         juce::StringArray { "FAIR-670", "MAN-MU", "U-176", "AL-436", "STA-LVL" }, 0));
 
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "tube_type", 1 }, "Valvula",
+        juce::StringArray { "6386", "6BC8", "6BA6" }, 0));
+
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "oversampling", 1 }, "Oversampling HQ",
-        juce::StringArray { "2x", "4x", "8x", "16x" }, 3)); // Default 16x Ultra Mastering
+        juce::StringArray { "2x", "4x", "8x", "16x" }, 3));
 
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "limit", 1 }, "Modo Limit", false));
@@ -32,6 +37,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout VariMu670AudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "auto_rel", 1 }, "Dual Release", true));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "ext_sc", 1 }, "External Sidechain", false));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "sc_listen", 1 }, "Sidechain Listen", false));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "auto_gain", 1 }, "Auto Gain", false));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "clipper", 1 }, "Soft Clipper", false));
 
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "analog_on", 1 }, "Analog Drift/Noise", true));
@@ -133,6 +150,8 @@ void VariMu670AudioProcessor::reconfigureAnalogRate (double osRate, int modelIdx
     floorL.prepare    (osRate, 1ULL);
     floorR.prepare    (osRate, 2ULL);
 
+    autoGainCoeff = std::exp (-1.0 / (0.180 * osRate)); // Smooth 180 ms auto-makeup
+
     inputGainSmooth.reset     (osRate, 0.02);
     outputGainSmooth.reset    (osRate, 0.02);
     warmthSmooth.reset        (osRate, 0.02);
@@ -153,15 +172,15 @@ void VariMu670AudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     baseSampleRate = sampleRate;
     maxBlockSize   = std::max (64, samplesPerBlock);
 
-    doubleBuffer.setSize (2, maxBlockSize, false, true, true);
+    doubleBuffer.setSize   (2, maxBlockSize, false, true, true);
+    scDoubleBuffer.setSize (2, maxBlockSize, false, true, true);
 
-    // Pre-allocate 2x, 4x, 8x, and 16x Linear-Phase FIR Equiripple Oversamplers (64-bit)
     using OS = juce::dsp::Oversampling<double>;
     for (size_t i = 0; i < 4; ++i)
     {
         oversamplers[i] = std::make_unique<OS> (
             2,
-            static_cast<size_t> (i + 1), // 1->2x, 2->4x, 3->8x, 4->16x
+            static_cast<size_t> (i + 1), // 2x, 4x, 8x, 16x
             OS::filterHalfBandFIREquiripple,
             true,
             true
@@ -177,6 +196,7 @@ void VariMu670AudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     scHpfA.reset();    scHpfB.reset();
     airShelfL.reset(); airShelfR.reset();
     fbA = fbB = 0.0;
+    autoGainDbSmooth = 0.0;
 
     const int osIdx    = std::clamp (static_cast<int> (std::round (apvts.getRawParameterValue ("oversampling")->load())), 0, 3);
     const int modelIdx = std::clamp (static_cast<int> (std::round (apvts.getRawParameterValue ("model")->load())), 0, 4);
@@ -188,7 +208,8 @@ void VariMu670AudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
     setLatencySamples (static_cast<int> (std::round (oversamplers[static_cast<size_t> (osIdx)]->getLatencyInSamples())));
 
-    currentGrDb.store  (0.0f,   std::memory_order_relaxed);
+    currentGrLDb.store (0.0f,   std::memory_order_relaxed);
+    currentGrRDb.store (0.0f,   std::memory_order_relaxed);
     currentInDb.store  (-60.0f, std::memory_order_relaxed);
     currentOutDb.store (-60.0f, std::memory_order_relaxed);
 }
@@ -198,12 +219,24 @@ void VariMu670AudioProcessor::releaseResources() {}
 #ifndef JucePlugin_PreferredChannelConfigurations
 bool VariMu670AudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
-     && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+    const auto mainIn  = layouts.getMainInputChannelSet();
+    const auto mainOut = layouts.getMainOutputChannelSet();
+
+    if (mainOut != juce::AudioChannelSet::mono() && mainOut != juce::AudioChannelSet::stereo())
         return false;
 
-    if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
+    if (mainIn != mainOut)
         return false;
+
+    // Optional Sidechain input bus (Reason Rear Panel Sidechain / Any DAW Aux In)
+    if (layouts.inputBuses.size() > 1)
+    {
+        const auto scIn = layouts.getChannelSet (true, 1);
+        if (! scIn.isDisabled()
+            && scIn != juce::AudioChannelSet::mono()
+            && scIn != juce::AudioChannelSet::stereo())
+            return false;
+    }
 
     return true;
 }
@@ -213,21 +246,40 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
 {
     juce::ScopedNoDenormals noDenormals;
 
-    const int numChannels = buffer.getNumChannels();
-    const int numSamples  = buffer.getNumSamples();
+    auto mainInOut = getBusBuffer (buffer, true, 0);
+    const int numChannels = mainInOut.getNumChannels();
+    const int numSamples  = mainInOut.getNumSamples();
     if (numChannels == 0 || numSamples == 0)
         return;
 
     if (numSamples > doubleBuffer.getNumSamples())
-        doubleBuffer.setSize (2, numSamples, false, false, true);
+    {
+        doubleBuffer.setSize   (2, numSamples, false, false, true);
+        scDoubleBuffer.setSize (2, numSamples, false, false, true);
+    }
 
-    const int    modelIdx = std::clamp (static_cast<int> (std::round (apvts.getRawParameterValue ("model")->load())), 0, 4);
-    const int    osIdx    = std::clamp (static_cast<int> (std::round (apvts.getRawParameterValue ("oversampling")->load())), 0, 3);
-    const bool   limitOn  = apvts.getRawParameterValue ("limit")->load() > 0.5f;
-    const bool   msOn     = (apvts.getRawParameterValue ("ms_mode")->load() > 0.5f) && (numChannels > 1);
-    const bool   autoRel  = apvts.getRawParameterValue ("auto_rel")->load() > 0.5f;
-    const bool   analogOn = apvts.getRawParameterValue ("analog_on")->load() > 0.5f;
-    const bool   bypassed = apvts.getRawParameterValue ("bypass")->load() > 0.5f;
+    // Auxiliary Sidechain Bus (Bus 1 — Reason Rear Panel Sidechain In)
+    bool hasExtScBus = false;
+    juce::AudioBuffer<float> scBus;
+    if (getBusCount (true) > 1 && getBus (true, 1)->isEnabled())
+    {
+        scBus = getBusBuffer (buffer, true, 1);
+        hasExtScBus = (scBus.getNumChannels() > 0 && scBus.getNumSamples() == numSamples);
+    }
+
+    const int  modelIdx = std::clamp (static_cast<int> (std::round (apvts.getRawParameterValue ("model")->load())), 0, 4);
+    const int  tubeIdx  = std::clamp (static_cast<int> (std::round (apvts.getRawParameterValue ("tube_type")->load())), 0, 2);
+    const int  osIdx    = std::clamp (static_cast<int> (std::round (apvts.getRawParameterValue ("oversampling")->load())), 0, 3);
+
+    const bool limitOn    = apvts.getRawParameterValue ("limit")->load() > 0.5f;
+    const bool msOn       = (apvts.getRawParameterValue ("ms_mode")->load() > 0.5f) && (numChannels > 1);
+    const bool autoRel    = apvts.getRawParameterValue ("auto_rel")->load() > 0.5f;
+    const bool extScOn    = apvts.getRawParameterValue ("ext_sc")->load() > 0.5f;
+    const bool scListenOn = apvts.getRawParameterValue ("sc_listen")->load() > 0.5f;
+    const bool autoGainOn = apvts.getRawParameterValue ("auto_gain")->load() > 0.5f;
+    const bool clipperOn  = apvts.getRawParameterValue ("clipper")->load() > 0.5f;
+    const bool analogOn   = apvts.getRawParameterValue ("analog_on")->load() > 0.5f;
+    const bool bypassed   = apvts.getRawParameterValue ("bypass")->load() > 0.5f;
 
     const double inDb     = static_cast<double> (apvts.getRawParameterValue ("input")->load());
     const double threshDb = static_cast<double> (apvts.getRawParameterValue ("thresh")->load());
@@ -245,8 +297,9 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     currentBypassed.store (bypassed, std::memory_order_relaxed);
 
     auto& os = *oversamplers[static_cast<size_t> (osIdx)];
-    const double osFactor = static_cast<double> (os.getOversamplingFactor());
-    const double osRate   = baseSampleRate * osFactor;
+    const int    osFactorInt = static_cast<int> (os.getOversamplingFactor());
+    const double osFactor    = static_cast<double> (osFactorInt);
+    const double osRate      = baseSampleRate * osFactor;
 
     if (osIdx != activeOsIndex)
     {
@@ -261,6 +314,7 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     }
 
     const auto cp = AnalogDSP::getCircuitProfile (modelIdx);
+    const auto tp = AnalogDSP::getTubeProfile (tubeIdx);
 
     if (std::abs (scFreq - lastScFreq) > 0.01)
     {
@@ -276,7 +330,6 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         lastAirDb = airDb;
     }
 
-    // Headroom calibration: -18 dB = unity reference; raising toward -6 dB pushes internal analog stages hotter while compensating output level
     const double hrOffsetDb = hrDb - (-18.0);
     headroomDriveSmooth.setTargetValue (juce::Decibels::decibelsToGain (hrOffsetDb));
 
@@ -289,8 +342,9 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     biasSmooth.setTargetValue       (biasPct);
     activeSmooth.setTargetValue     (bypassed ? 0.0 : 1.0);
 
-    const float* inL = buffer.getReadPointer (0);
-    const float* inR = (numChannels > 1) ? buffer.getReadPointer (1) : inL;
+    // Copy main audio -> 64-bit double buffer
+    const float* inL = mainInOut.getReadPointer (0);
+    const float* inR = (numChannels > 1) ? mainInOut.getReadPointer (1) : inL;
     double* dL = doubleBuffer.getWritePointer (0);
     double* dR = doubleBuffer.getWritePointer (1);
 
@@ -303,6 +357,25 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     }
     currentInDb.store (static_cast<float> (juce::Decibels::gainToDecibels (inPeak, -60.0)), std::memory_order_relaxed);
 
+    // Copy external sidechain bus if enabled & present
+    double* scLBuf = scDoubleBuffer.getWritePointer (0);
+    double* scRBuf = scDoubleBuffer.getWritePointer (1);
+    if (extScOn && hasExtScBus)
+    {
+        const float* extL = scBus.getReadPointer (0);
+        const float* extR = (scBus.getNumChannels() > 1) ? scBus.getReadPointer (1) : extL;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            scLBuf[i] = static_cast<double> (extL[i]);
+            scRBuf[i] = static_cast<double> (extR[i]);
+        }
+    }
+    else
+    {
+        scDoubleBuffer.clear (0, numSamples);
+    }
+
+    // Upsample main audio to 64-bit 2x / 4x / 8x / 16x
     juce::dsp::AudioBlock<double> baseBlock (doubleBuffer.getArrayOfWritePointers(), 2, static_cast<size_t> (numSamples));
     auto osBlock = os.processSamplesUp (baseBlock);
 
@@ -325,12 +398,14 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     {
         const double envDb = 20.0 * std::log10 (std::max (envVal, 1.0e-6));
         const double over  = std::max (0.0, envDb - thr);
-        const double knee  = std::max (1.4, cp.kneeFactor * (1.45 - 0.85 * bias01) * (limitOn ? 0.42 : 1.0));
-        const double slope = limitOn ? 1.14 : 0.92;
+        const double knee  = std::max (1.4, cp.kneeFactor * tp.kneeMult * (1.45 - 0.85 * bias01) * (limitOn ? 0.42 : 1.0));
+        const double slope = limitOn ? 1.15 : 0.92;
         return -slope * (over * over) / (over + knee);
     };
 
-    double blockMinGrDb = 0.0;
+    double blockMinGrLDb = 0.0;
+    double blockMinGrRDb = 0.0;
+    const double invOsFactor = 1.0 / osFactor;
 
     for (size_t i = 0; i < osNumSamples; ++i)
     {
@@ -348,6 +423,18 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         const double dryL = osL[i];
         const double dryR = osR[i];
 
+        // Linearly interpolated external sidechain sample (from Reason rear cable)
+        double extL = 0.0, extR = 0.0;
+        if (extScOn && hasExtScBus)
+        {
+            const double pos = static_cast<double> (i) * invOsFactor;
+            const int idx0 = std::min (numSamples - 1, static_cast<int> (pos));
+            const int idx1 = std::min (numSamples - 1, idx0 + 1);
+            const double frac = pos - static_cast<double> (idx0);
+            extL = scLBuf[idx0] + frac * (scLBuf[idx1] - scLBuf[idx0]);
+            extR = scRBuf[idx0] + frac * (scRBuf[idx1] - scRBuf[idx0]);
+        }
+
         double driftL = 0.0, driftR = 0.0;
         double noiseL = 0.0, noiseR = 0.0;
         if (analogOn)
@@ -361,67 +448,104 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         const double xR = inTrafoR.process (dryR * inG * hrG + noiseR, irn, cp.coreDrive, cp.hystAmount);
 
         double compL = 0.0, compR = 0.0;
-        double sampleGrDb = 0.0;
+        double grA = 0.0, grB = 0.0;
+        double scListenL = 0.0, scListenR = 0.0;
 
         if (! msOn)
         {
-            const double scL = scHpfA.process (fbA);
-            const double scR = scHpfB.process (fbB);
+            // Stereo Linked: Internal Feedback OR External Sidechain (Feedforward for Reverb Ducking!)
+            const double scSrcL = extScOn ? extL : fbA;
+            const double scSrcR = extScOn ? extR : fbB;
+
+            const double scL = scHpfA.process (scSrcL);
+            const double scR = scHpfB.process (scSrcR);
+            scListenL = scL;
+            scListenR = scR;
+
             const double detIn = (std::abs (scL) >= std::abs (scR)) ? scL : scR;
+            const double env   = detectorA.process (detIn, attCoeff, fastRelCoeff, slowRelCoeff, rmsCoeff, cp.rmsBlend, autoRel);
 
-            const double env = detectorA.process (detIn, attCoeff, fastRelCoeff, slowRelCoeff, rmsCoeff, cp.rmsBlend, autoRel);
-            const double grA = computeVariMuGrDb (env, thr, bs);
-            const double grB = computeVariMuGrDb (env, thr + chBTolDb, bs);
-            sampleGrDb = grA;
+            grA = computeVariMuGrDb (env, thr, bs);
+            grB = computeVariMuGrDb (env, thr + chBTolDb, bs);
 
-            fbA = tubeCellA.process (xL, juce::Decibels::decibelsToGain (grA), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftL);
-            fbB = tubeCellB.process (xR, juce::Decibels::decibelsToGain (grB), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftR);
+            fbA = tubeCellA.process (xL, juce::Decibels::decibelsToGain (grA), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftL, tp);
+            fbB = tubeCellB.process (xR, juce::Decibels::decibelsToGain (grB), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftR, tp);
             compL = fbA;
             compR = fbB;
         }
         else
         {
+            // Mid/Side (Lat/Vert) Independent Vari-Mu Compression
             constexpr double invSqrt2 = 0.7071067811865475;
             const double midIn  = (xL + xR) * invSqrt2;
             const double sideIn = (xL - xR) * invSqrt2;
 
-            const double envM = detectorA.process (scHpfA.process (fbA), attCoeff, fastRelCoeff, slowRelCoeff, rmsCoeff, cp.rmsBlend, autoRel);
-            const double envS = detectorB.process (scHpfB.process (fbB), attCoeff, fastRelCoeff, slowRelCoeff, rmsCoeff, cp.rmsBlend, autoRel);
+            const double scSrcM = extScOn ? ((extL + extR) * invSqrt2) : fbA;
+            const double scSrcS = extScOn ? ((extL - extR) * invSqrt2) : fbB;
 
-            const double grM = computeVariMuGrDb (envM, thr, bs);
-            const double grS = computeVariMuGrDb (envS, thr, bs);
-            sampleGrDb = std::min (grM, grS);
+            const double scM = scHpfA.process (scSrcM);
+            const double scS = scHpfB.process (scSrcS);
+            scListenL = (scM + scS) * invSqrt2;
+            scListenR = (scM - scS) * invSqrt2;
 
-            fbA = tubeCellA.process (midIn,  juce::Decibels::decibelsToGain (grM), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftL);
-            fbB = tubeCellB.process (sideIn, juce::Decibels::decibelsToGain (grS), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftR);
+            const double envM = detectorA.process (scM, attCoeff, fastRelCoeff, slowRelCoeff, rmsCoeff, cp.rmsBlend, autoRel);
+            const double envS = detectorB.process (scS, attCoeff, fastRelCoeff, slowRelCoeff, rmsCoeff, cp.rmsBlend, autoRel);
+
+            grA = computeVariMuGrDb (envM, thr, bs);
+            grB = computeVariMuGrDb (envS, thr, bs);
+
+            fbA = tubeCellA.process (midIn,  juce::Decibels::decibelsToGain (grA), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftL, tp);
+            fbB = tubeCellB.process (sideIn, juce::Decibels::decibelsToGain (grB), wrm, cp.tubeDriveScale, cp.tubeBiasAsym, cp.sagDepth, driftR, tp);
 
             compL = (fbA + fbB) * invSqrt2;
             compR = (fbA - fbB) * invSqrt2;
         }
 
-        if (! bypassed && sampleGrDb < blockMinGrDb)
-            blockMinGrDb = sampleGrDb;
+        if (! bypassed)
+        {
+            if (grA < blockMinGrLDb) blockMinGrLDb = grA;
+            if (grB < blockMinGrRDb) blockMinGrRDb = grB;
+        }
 
-        // 4. Analog Crosstalk + Output Transformer + Trafo Air + Headroom Output Compensation
+        // Smooth Auto-Gain Makeup (compensates average GR without pumping)
+        const double targetAutoDb = autoGainOn ? std::clamp (-0.5 * (grA + grB) * 0.85, 0.0, 12.0) : 0.0;
+        autoGainDbSmooth = autoGainCoeff * autoGainDbSmooth + (1.0 - autoGainCoeff) * targetAutoDb;
+        const double autoMakeupLin = juce::Decibels::decibelsToGain (autoGainDbSmooth);
+
+        // 4. Analog Crosstalk + Output Transformer + Trafo Air + Headroom Compensation
         const double xt = analogOn ? (cp.crosstalk * (0.4 + 0.6 * irn)) : 0.0;
         const double preOutL = compL + compR * xt;
         const double preOutR = compR + compL * xt;
 
-        const double wetL = airShelfL.process (outTrafoL.process (preOutL, irn * 0.85, cp.coreDrive * 0.9, cp.hystAmount * 0.8)) * invHr;
-        const double wetR = airShelfR.process (outTrafoR.process (preOutR, irn * 0.85, cp.coreDrive * 0.9, cp.hystAmount * 0.8)) * invHr;
+        const double wetL = airShelfL.process (outTrafoL.process (preOutL, irn * 0.85, cp.coreDrive * 0.9, cp.hystAmount * 0.8)) * invHr * autoMakeupLin;
+        const double wetR = airShelfR.process (outTrafoR.process (preOutR, irn * 0.85, cp.coreDrive * 0.9, cp.hystAmount * 0.8)) * invHr * autoMakeupLin;
 
-        // 5. Phase-Aligned Parallel Mix + Output Gain + Click-Free Bypass
-        const double procL = (dryL * (1.0 - mx) + wetL * mx) * outG;
-        const double procR = (dryR * (1.0 - mx) + wetR * mx) * outG;
+        // 5. Phase-Aligned Parallel Mix + Output Gain + Optional Soft Clipper
+        double procL = (dryL * (1.0 - mx) + wetL * mx) * outG;
+        double procR = (dryR * (1.0 - mx) + wetR * mx) * outG;
 
-        osL[i] = dryL * (1.0 - act) + procL * act;
-        osR[i] = dryR * (1.0 - act) + procR * act;
+        if (clipperOn)
+        {
+            procL = AnalogDSP::softClipOutput (procL);
+            procR = AnalogDSP::softClipOutput (procR);
+        }
+
+        if (scListenOn && ! bypassed)
+        {
+            osL[i] = scListenL;
+            osR[i] = scListenR;
+        }
+        else
+        {
+            osL[i] = dryL * (1.0 - act) + procL * act;
+            osR[i] = dryR * (1.0 - act) + procR * act;
+        }
     }
 
     os.processSamplesDown (baseBlock);
 
-    float* outL = buffer.getWritePointer (0);
-    float* outR = (numChannels > 1) ? buffer.getWritePointer (1) : nullptr;
+    float* outL = mainInOut.getWritePointer (0);
+    float* outR = (numChannels > 1) ? mainInOut.getWritePointer (1) : nullptr;
     double outPeak = 0.0;
 
     for (int i = 0; i < numSamples; ++i)
@@ -435,7 +559,8 @@ void VariMu670AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         }
     }
 
-    currentGrDb.store  (bypassed ? 0.0f : static_cast<float> (blockMinGrDb), std::memory_order_relaxed);
+    currentGrLDb.store (bypassed ? 0.0f : static_cast<float> (blockMinGrLDb), std::memory_order_relaxed);
+    currentGrRDb.store (bypassed ? 0.0f : static_cast<float> (blockMinGrRDb), std::memory_order_relaxed);
     currentOutDb.store (static_cast<float> (juce::Decibels::gainToDecibels (outPeak, -60.0)), std::memory_order_relaxed);
 }
 

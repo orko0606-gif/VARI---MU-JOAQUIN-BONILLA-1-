@@ -59,13 +59,15 @@ private:
 class StudioVuMeter : public juce::Component
 {
 public:
-    StudioVuMeter();
+    explicit StudioVuMeter (const juce::String& channelLabel);
     void setTheme (const ModelTheme& t) { theme = t; repaint(); }
+    void setChannelLabel (const juce::String& lbl) { chLabel = lbl; }
     void setState (float newGrDb, bool isBypassed);
     void paint (juce::Graphics& g) override;
 
 private:
     ModelTheme theme;
+    juce::String chLabel;
     float displayedGrDb = 0.0f;
     bool  bypassed = false;
 };
@@ -80,9 +82,6 @@ private:
     float smoothedDb = -60.0f;
 };
 
-// ============================================================================
-// Floating Spanish Tooltip Bubble (Auto-fades & dismisses immediately on click)
-// ============================================================================
 class FloatingTooltipOverlay : public juce::Component
 {
 public:
@@ -93,7 +92,7 @@ public:
                            juce::Rectangle<int> targetBounds,
                            juce::Colour accentCol);
     void hideImmediately();
-    void tickFade(); // Called at 30 Hz
+    void tickFade();
     void paint (juce::Graphics& g) override;
 
 private:
@@ -116,7 +115,6 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    // Hover & click listeners for Latin-American Spanish tooltips
     void mouseEnter (const juce::MouseEvent& event) override;
     void mouseExit  (const juce::MouseEvent& event) override;
     void mouseDown  (const juce::MouseEvent& event) override;
@@ -131,9 +129,11 @@ private:
     static ModelTheme getThemeForModel (int modelIndex);
     void applyCurrentTheme (int modelIndex);
     void updateOversamplingButtonLabel (int osIdx);
+    void updateTubeButtonLabel (int tubeIdx);
     void timerCallback() override;
     void setupKnob (juce::Slider& slider, juce::Label& label,
                     const juce::String& title, const juce::String& suffix,
+                    double defaultVal,
                     const juce::String& tipTitle, const juce::String& tipDesc);
     void registerTooltip (juce::Component& comp, const juce::String& title, const juce::String& desc);
     void drawScrew (juce::Graphics& g, float cx, float cy, float radius) const;
@@ -141,15 +141,21 @@ private:
     void openPresetMenu();
     void openSavePresetDialog();
     void stepFactoryPreset (int delta);
+    void toggleABState();
+    void copyABState();
 
     VariMu670AudioProcessor& audioProcessor;
     DynamicStudioLookAndFeel studioLnf;
     ModelTheme currentTheme;
-    int displayedModelIndex = -1;
-    int displayedOsIndex    = -1;
-    int currentFactoryIdx   = 0;
+    int  displayedModelIndex = -1;
+    int  displayedOsIndex    = -1;
+    int  displayedTubeIndex  = -1;
+    int  currentFactoryIdx   = 0;
+    bool isSlotB             = false;
+    juce::ValueTree savedStateA, savedStateB;
 
-    StudioVuMeter          vuMeter;
+    StudioVuMeter          vuMeterL { "L  GAIN REDUCTION" };
+    StudioVuMeter          vuMeterR { "R  GAIN REDUCTION" };
     VerticalLedMeter       inMeter, outMeter;
     FloatingTooltipOverlay tooltipOverlay;
 
@@ -161,17 +167,24 @@ private:
     juce::TextButton prevPresetBtn { "<" };
     juce::TextButton nextPresetBtn { ">" };
     juce::TextButton savePresetBtn { "Guardar" };
+    juce::TextButton abToggleBtn   { "A" };
+    juce::TextButton abCopyBtn     { "A>B" };
+    juce::TextButton tubeButton    { "TUBO: 6386" };
     juce::TextButton osButton      { "HQ: 16X" };
 
     // 5 Circuit Emulation Buttons
     juce::TextButton modelBtns[5];
 
-    // 5 Hardware Switches
-    juce::ToggleButton limitButton;   // COMPRESS / LIMIT
-    juce::ToggleButton msButton;      // STEREO / MID-SIDE
-    juce::ToggleButton autoRelButton; // DUAL REL / MANUAL REL
-    juce::ToggleButton analogButton;  // ANALOG ON / CLEAN
-    juce::ToggleButton bypassButton;  // ACTIVE / BYPASS
+    // 8 Hardware Switches + Bypass
+    juce::ToggleButton limitButton;
+    juce::ToggleButton msButton;
+    juce::ToggleButton autoRelButton;
+    juce::ToggleButton extScButton;
+    juce::ToggleButton scListenButton;
+    juce::ToggleButton autoGainButton;
+    juce::ToggleButton clipperButton;
+    juce::ToggleButton analogButton;
+    juce::ToggleButton bypassButton;
 
     // 12 Knobs (2 large I/O + 10 lower bay)
     juce::Slider inputSlider, outputSlider;
@@ -188,7 +201,8 @@ private:
     std::unique_ptr<SliderAtt> inputAtt, outputAtt;
     std::unique_ptr<SliderAtt> threshAtt, biasAtt, scHpfAtt, attackAtt, releaseAtt;
     std::unique_ptr<SliderAtt> headroomAtt, warmthAtt, ironAtt, airAtt, mixAtt;
-    std::unique_ptr<ButtonAtt> limitAtt, msAtt, autoRelAtt, analogAtt, bypassAtt;
+    std::unique_ptr<ButtonAtt> limitAtt, msAtt, autoRelAtt, extScAtt, scListenAtt;
+    std::unique_ptr<ButtonAtt> autoGainAtt, clipperAtt, analogAtt, bypassAtt;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VariMu670AudioProcessorEditor)
 };

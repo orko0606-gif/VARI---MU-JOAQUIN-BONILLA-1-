@@ -48,10 +48,11 @@ public:
     PresetManager presetManager;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    float getGainReductionDb() const noexcept { return currentGrDb.load (std::memory_order_relaxed); }
-    float getInputLevelDb()    const noexcept { return currentInDb.load (std::memory_order_relaxed); }
-    float getOutputLevelDb()   const noexcept { return currentOutDb.load (std::memory_order_relaxed); }
-    bool  isBypassedNow()      const noexcept { return currentBypassed.load (std::memory_order_relaxed); }
+    float getGainReductionLeftDb()  const noexcept { return currentGrLDb.load (std::memory_order_relaxed); }
+    float getGainReductionRightDb() const noexcept { return currentGrRDb.load (std::memory_order_relaxed); }
+    float getInputLevelDb()         const noexcept { return currentInDb.load  (std::memory_order_relaxed); }
+    float getOutputLevelDb()        const noexcept { return currentOutDb.load (std::memory_order_relaxed); }
+    bool  isBypassedNow()           const noexcept { return currentBypassed.load (std::memory_order_relaxed); }
 
 private:
     void reconfigureAnalogRate (double osRate, int modelIdx);
@@ -63,11 +64,10 @@ private:
     double lastScFreq     = -1.0;
     double lastAirDb      = -999.0;
 
-    // 4 pre-allocated Linear-Phase FIR Equiripple Oversamplers (2x, 4x, 8x, 16x) in 64-bit
     std::array<std::unique_ptr<juce::dsp::Oversampling<double>>, 4> oversamplers;
     juce::AudioBuffer<double> doubleBuffer;
+    juce::AudioBuffer<double> scDoubleBuffer;
 
-    // 64-bit Analog Circuit Stages
     AnalogDSP::TransformerCore inTrafoL, inTrafoR;
     AnalogDSP::TransformerCore outTrafoL, outTrafoR;
     AnalogDSP::VariMuTubeCell  tubeCellA, tubeCellB;
@@ -77,6 +77,8 @@ private:
     AnalogDSP::Biquad64 airShelfL, airShelfR;
 
     double fbA = 0.0, fbB = 0.0;
+    double autoGainDbSmooth = 0.0;
+    double autoGainCoeff    = 0.9999;
 
     juce::SmoothedValue<double> inputGainSmooth;
     juce::SmoothedValue<double> outputGainSmooth;
@@ -88,7 +90,8 @@ private:
     juce::SmoothedValue<double> headroomDriveSmooth;
     juce::SmoothedValue<double> activeSmooth;
 
-    std::atomic<float> currentGrDb     { 0.0f };
+    std::atomic<float> currentGrLDb    { 0.0f };
+    std::atomic<float> currentGrRDb    { 0.0f };
     std::atomic<float> currentInDb     { -60.0f };
     std::atomic<float> currentOutDb    { -60.0f };
     std::atomic<bool>  currentBypassed { false };
