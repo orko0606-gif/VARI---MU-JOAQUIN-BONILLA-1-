@@ -1,0 +1,48 @@
+name: Build VariMu by Joaquin Bonilla v4 ULTRA VST3
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          $v4 = Get-ChildItem -Recurse -Filter "CMakeLists.txt" | Where-Object {
+            (Get-Content $_.FullName -Raw) -match "VERSION 4\.0\.0"
+          } | Select-Object -First 1
+
+          if (-not $v4) {
+            $zip = Get-ChildItem -Recurse -Filter "*v4*.zip" | Select-Object -First 1
+            if ($zip) {
+              Write-Host "Descomprimiendo $($zip.Name)..."
+              Expand-Archive -Path $zip.FullName -DestinationPath "_extracted_v4" -Force
+              $v4 = Get-ChildItem -Path "_extracted_v4" -Recurse -Filter "CMakeLists.txt" | Where-Object {
+                (Get-Content $_.FullName -Raw) -match "VERSION 4\.0\.0"
+              } | Select-Object -First 1
+            }
+          }
+
+          if (-not $v4) {
+            throw "No se encontro VariMu_JoaquinBonilla_v4.zip en el repositorio."
+          }
+
+          $src = $v4.DirectoryName
+          Write-Host "Compilando v4 ULTRA (64-bit 16x Oversampling) desde: $src"
+          cmake -S $src -B build -A x64
+
+      - name: Build VST3 (Release)
+        run: cmake --build build --config Release --target VariMuJoaquinBonilla_VST3 --parallel
+
+      - name: Upload Windows VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VariMu-by-Joaquin-Bonilla-v4-ULTRA-Windows-VST3
+          path: build/*_artefacts/**/VST3/*.vst3
