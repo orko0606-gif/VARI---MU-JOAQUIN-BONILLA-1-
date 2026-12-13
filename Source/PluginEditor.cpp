@@ -18,22 +18,20 @@ void FloatingTooltipOverlay::showForComponent (const juce::String& title,
     tipBody  = description;
     accent   = accentCol;
 
-    const int bubbleW = 280;
+    const int bubbleW = 290;
     const int bubbleH = 68;
 
     int bx = targetBounds.getCentreX() - bubbleW / 2;
     int by = targetBounds.getY() - bubbleH - 10;
 
-    // If too close to the top, place it neatly below the control
     if (by < 48)
         by = targetBounds.getBottom() + 10;
 
-    // Clamp horizontally & vertically inside the plugin window
     bx = juce::jlimit (14, std::max (14, getWidth()  - bubbleW - 14), bx);
     by = juce::jlimit (14, std::max (14, getHeight() - bubbleH - 14), by);
 
     bubbleBounds       = { bx, by, bubbleW, bubbleH };
-    holdTicksRemaining = 125; // ~4.2 seconds at 30 Hz before auto-disappearing
+    holdTicksRemaining = 125; // ~4.2 seconds at 30 Hz
     fadingOut          = false;
     if (alpha < 0.1f)
         alpha = 0.15f;
@@ -85,26 +83,21 @@ void FloatingTooltipOverlay::paint (juce::Graphics& g)
 
     auto b = bubbleBounds.toFloat();
 
-    // Soft drop shadow
     g.setColour (juce::Colours::black.withAlpha (0.36f * alpha));
     g.fillRoundedRectangle (b.translated (0.0f, 4.0f), 8.0f);
 
-    // Dark glass tooltip card
     g.setColour (juce::Colour (0xff15181e).withAlpha (0.95f * alpha));
     g.fillRoundedRectangle (b, 8.0f);
 
-    // Accent border & left highlight bar
     g.setColour (accent.withAlpha (0.85f * alpha));
     g.drawRoundedRectangle (b, 8.0f, 1.3f);
     g.fillRoundedRectangle (b.getX() + 4.0f, b.getY() + 8.0f, 3.0f, b.getHeight() - 16.0f, 1.5f);
 
-    // Title
     g.setColour (accent.brighter (0.25f).withAlpha (alpha));
     g.setFont (juce::Font (11.5f, juce::Font::bold));
     g.drawText (tipTitle, bubbleBounds.withTrimmedLeft (14).withTrimmedRight (10).withTrimmedTop (6).withHeight (16),
                 juce::Justification::centredLeft);
 
-    // Spanish description
     g.setColour (juce::Colour (0xffebeff5).withAlpha (alpha));
     g.setFont (juce::Font (11.0f, juce::Font::plain));
     g.drawFittedText (tipBody,
@@ -203,7 +196,7 @@ void DynamicStudioLookAndFeel::drawToggleButton (juce::Graphics& g,
     auto bounds = button.getLocalBounds().toFloat().reduced (1.5f);
 
     g.setColour (juce::Colours::black.withAlpha (0.14f));
-    g.fillRoundedRectangle (bounds.translated (0.0f, 1.8f), 12.0f);
+    g.fillRoundedRectangle (bounds.translated (0.0f, 1.8f), 11.0f);
 
     if (id == "bypass")
     {
@@ -212,13 +205,13 @@ void DynamicStudioLookAndFeel::drawToggleButton (juce::Graphics& g,
         const auto bgBot = isBypassed ? juce::Colour (0xffc6ccd6) : juce::Colour (0xff14171c);
         juce::ColourGradient grad (bgTop, bounds.getX(), bounds.getY(), bgBot, bounds.getX(), bounds.getBottom(), false);
         g.setGradientFill (grad);
-        g.fillRoundedRectangle (bounds, 12.0f);
+        g.fillRoundedRectangle (bounds, 11.0f);
 
         g.setColour (shouldDrawButtonAsHighlighted ? theme.accent : (isBypassed ? juce::Colour (0xffa9b1bd) : juce::Colour (0xff3c434f)));
-        g.drawRoundedRectangle (bounds, 12.0f, 1.2f);
+        g.drawRoundedRectangle (bounds, 11.0f, 1.2f);
 
-        const float ledR = 4.2f;
-        const float ledX = bounds.getX() + 13.0f;
+        const float ledR = 4.0f;
+        const float ledX = bounds.getX() + 12.0f;
         const float ledY = bounds.getCentreY();
         if (! isBypassed)
         {
@@ -235,27 +228,32 @@ void DynamicStudioLookAndFeel::drawToggleButton (juce::Graphics& g,
 
         g.setColour (isBypassed ? juce::Colour (0xff4d5460) : juce::Colour (0xfff4f6f9));
         g.setFont (juce::Font (10.5f, juce::Font::bold));
-        g.drawText (isBypassed ? "BYPASS" : "ACTIVE", bounds.withTrimmedLeft (20.0f).withTrimmedRight (5.0f), juce::Justification::centred);
+        g.drawText (isBypassed ? "BYPASS" : "ACTIVE", bounds.withTrimmedLeft (19.0f).withTrimmedRight (4.0f), juce::Justification::centred);
     }
     else
     {
-        const auto bgTop = state ? theme.accent.brighter (0.12f) : theme.textBoxBg;
-        const auto bgBot = state ? theme.accent.darker (0.15f)   : theme.textBoxBg.darker (0.08f);
+        const auto activeCol = (id == "sc_listen") ? juce::Colour (0xffc0392b) : theme.accent;
+        const auto bgTop = state ? activeCol.brighter (0.12f) : theme.textBoxBg;
+        const auto bgBot = state ? activeCol.darker (0.15f)   : theme.textBoxBg.darker (0.08f);
         juce::ColourGradient grad (bgTop, bounds.getX(), bounds.getY(), bgBot, bounds.getX(), bounds.getBottom(), false);
         g.setGradientFill (grad);
-        g.fillRoundedRectangle (bounds, 12.0f);
+        g.fillRoundedRectangle (bounds, 11.0f);
 
         g.setColour (shouldDrawButtonAsHighlighted ? theme.accent : theme.bayBorder);
-        g.drawRoundedRectangle (bounds, 12.0f, 1.1f);
+        g.drawRoundedRectangle (bounds, 11.0f, 1.1f);
 
         juce::String label;
         if (id == "limit")     label = state ? "LIMIT"      : "COMPRESS";
         if (id == "ms_mode")   label = state ? "MID/SIDE"   : "STEREO";
-        if (id == "auto_rel")  label = state ? "DUAL REL"   : "MANUAL REL";
+        if (id == "auto_rel")  label = state ? "DUAL REL"   : "MANUAL";
+        if (id == "ext_sc")    label = state ? "EXT SC"     : "INT SC";
+        if (id == "sc_listen") label = state ? "SC SOLO"    : "SC LISTEN";
+        if (id == "auto_gain") label = state ? "AUTO GAIN"  : "MANUAL G";
+        if (id == "clipper")   label = state ? "CLIPPER ON" : "CLIPPER";
         if (id == "analog_on") label = state ? "ANALOG ON"  : "DIGITAL";
 
         g.setColour (state ? juce::Colours::white : theme.labelText);
-        g.setFont (juce::Font (9.5f, juce::Font::bold));
+        g.setFont (juce::Font (9.3f, juce::Font::bold));
         g.drawText (label, bounds, juce::Justification::centred);
     }
 }
@@ -329,9 +327,12 @@ void VerticalLedMeter::paint (juce::Graphics& g)
 }
 
 // ============================================================================
-// Illuminated Studio VU Meter
+// Illuminated Dual Studio VU Meter
 // ============================================================================
-StudioVuMeter::StudioVuMeter() {}
+StudioVuMeter::StudioVuMeter (const juce::String& channelLabel)
+    : chLabel (channelLabel)
+{
+}
 
 void StudioVuMeter::setState (float newGrDb, bool isBypassed)
 {
@@ -357,7 +358,7 @@ void StudioVuMeter::paint (juce::Graphics& g)
     g.setColour (theme.accent.withAlpha (0.65f));
     g.drawRoundedRectangle (bounds.reduced (1.0f), 8.5f, 1.2f);
 
-    auto face = bounds.reduced (7.0f);
+    auto face = bounds.reduced (6.5f);
 
     const auto topCol = bypassed ? juce::Colour (0xffcfd3da) : theme.vuTop;
     const auto botCol = bypassed ? juce::Colour (0xffaeb4be) : theme.vuBot;
@@ -368,10 +369,10 @@ void StudioVuMeter::paint (juce::Graphics& g)
 
     const float pivotX = face.getCentreX();
     const float pivotY = face.getBottom() + face.getHeight() * 0.28f;
-    const float arcR   = face.getHeight() * 0.92f;
+    const float arcR   = face.getHeight() * 0.90f;
 
-    const float minAngle = juce::degreesToRadians (-42.0f);
-    const float maxAngle = juce::degreesToRadians ( 42.0f);
+    const float minAngle = juce::degreesToRadians (-41.0f);
+    const float maxAngle = juce::degreesToRadians ( 41.0f);
 
     auto dbToAngle = [=] (float db)
     {
@@ -383,15 +384,15 @@ void StudioVuMeter::paint (juce::Graphics& g)
     juce::Path arcPath;
     arcPath.addCentredArc (pivotX, pivotY, arcR, arcR, 0.0f, minAngle, maxAngle, true);
     g.setColour (juce::Colour (0xff242830));
-    g.strokePath (arcPath, juce::PathStrokeType (1.5f));
+    g.strokePath (arcPath, juce::PathStrokeType (1.4f));
 
     juce::Path redArc;
-    redArc.addCentredArc (pivotX, pivotY, arcR - 3.5f, arcR - 3.5f, 0.0f, minAngle, dbToAngle (-10.0f), true);
+    redArc.addCentredArc (pivotX, pivotY, arcR - 3.2f, arcR - 3.2f, 0.0f, minAngle, dbToAngle (-10.0f), true);
     g.setColour (bypassed ? juce::Colour (0xff8a6565) : juce::Colour (0xffc0392b));
-    g.strokePath (redArc, juce::PathStrokeType (3.0f));
+    g.strokePath (redArc, juce::PathStrokeType (2.8f));
 
     const float marks[] = { -20.0f, -15.0f, -10.0f, -7.0f, -5.0f, -3.0f, -1.0f, 0.0f };
-    g.setFont (juce::Font (11.0f, juce::Font::bold));
+    g.setFont (juce::Font (10.0f, juce::Font::bold));
 
     for (float db : marks)
     {
@@ -401,41 +402,41 @@ void StudioVuMeter::paint (juce::Graphics& g)
             ? (bypassed ? juce::Colour (0xff7d5a5a) : juce::Colour (0xffb52b20))
             : juce::Colour (0xff20242a));
 
-        const float x1 = pivotX + std::sin (a) * (arcR - 5.0f);
-        const float y1 = pivotY - std::cos (a) * (arcR - 5.0f);
-        const float x2 = pivotX + std::sin (a) * (arcR + 5.0f);
-        const float y2 = pivotY - std::cos (a) * (arcR + 5.0f);
-        g.drawLine (x1, y1, x2, y2, 1.5f);
+        const float x1 = pivotX + std::sin (a) * (arcR - 4.5f);
+        const float y1 = pivotY - std::cos (a) * (arcR - 4.5f);
+        const float x2 = pivotX + std::sin (a) * (arcR + 4.5f);
+        const float y2 = pivotY - std::cos (a) * (arcR + 4.5f);
+        g.drawLine (x1, y1, x2, y2, 1.4f);
 
-        const float tx = pivotX + std::sin (a) * (arcR + 15.0f);
-        const float ty = pivotY - std::cos (a) * (arcR + 15.0f);
+        const float tx = pivotX + std::sin (a) * (arcR + 13.5f);
+        const float ty = pivotY - std::cos (a) * (arcR + 13.5f);
         g.drawText (juce::String (static_cast<int> (std::abs (db))),
-                    static_cast<int> (tx - 12.0f), static_cast<int> (ty - 7.0f), 24, 14,
+                    static_cast<int> (tx - 11.0f), static_cast<int> (ty - 6.5f), 22, 13,
                     juce::Justification::centred);
     }
 
     g.setColour (juce::Colour (0xff3a3e46));
-    g.setFont (juce::Font (11.0f, juce::Font::bold));
-    g.drawText ("GAIN REDUCTION", face.withTrimmedTop (face.getHeight() * 0.48f).withHeight (15.0f), juce::Justification::centred);
-    g.setFont (juce::Font (9.5f));
-    g.drawText (bypassed ? "BYPASSED" : (theme.displayName + "  |  64-BIT ULTRA"), face.withTrimmedTop (face.getHeight() * 0.62f).withHeight (14.0f), juce::Justification::centred);
+    g.setFont (juce::Font (10.2f, juce::Font::bold));
+    g.drawText (chLabel, face.withTrimmedTop (face.getHeight() * 0.48f).withHeight (14.0f), juce::Justification::centred);
+    g.setFont (juce::Font (9.0f));
+    g.drawText (bypassed ? "BYPASSED" : theme.displayName, face.withTrimmedTop (face.getHeight() * 0.62f).withHeight (13.0f), juce::Justification::centred);
 
     {
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (face.toNearestInt());
 
         const float needleAngle = dbToAngle (displayedGrDb);
-        const float nx = pivotX + std::sin (needleAngle) * (arcR + 6.0f);
-        const float ny = pivotY - std::cos (needleAngle) * (arcR + 6.0f);
+        const float nx = pivotX + std::sin (needleAngle) * (arcR + 5.0f);
+        const float ny = pivotY - std::cos (needleAngle) * (arcR + 5.0f);
 
         g.setColour (juce::Colours::black.withAlpha (0.20f));
-        g.drawLine (pivotX + 2.0f, pivotY + 2.0f, nx + 2.0f, ny + 2.0f, 2.2f);
+        g.drawLine (pivotX + 2.0f, pivotY + 2.0f, nx + 2.0f, ny + 2.0f, 2.0f);
 
         g.setColour (juce::Colour (0xff191c22));
-        g.drawLine (pivotX, pivotY, nx, ny, 2.0f);
+        g.drawLine (pivotX, pivotY, nx, ny, 1.9f);
 
         g.setColour (juce::Colour (0xff23272f));
-        g.fillEllipse (pivotX - 18.0f, face.getBottom() - 10.0f, 36.0f, 24.0f);
+        g.fillEllipse (pivotX - 16.0f, face.getBottom() - 9.0f, 32.0f, 22.0f);
     }
 
     juce::ColourGradient glass (juce::Colours::white.withAlpha (0.28f), face.getX(), face.getY(),
@@ -447,19 +448,19 @@ void StudioVuMeter::paint (juce::Graphics& g)
     g.drawRoundedRectangle (face, 4.5f, 1.5f);
 
     g.setColour (juce::Colour (0xff2c3038).withAlpha (0.85f));
-    g.setFont (juce::Font (10.0f, juce::Font::bold));
+    g.setFont (juce::Font (9.5f, juce::Font::bold));
     g.drawText (juce::String (displayedGrDb, 1) + " dB",
-                face.reduced (7.0f, 4.0f), juce::Justification::bottomRight);
+                face.reduced (6.0f, 3.0f), juce::Justification::bottomRight);
 }
 
 // ============================================================================
-// 5 Hardware-Inspired Themes (Dynamic Background Color per Emulation)
+// 5 Hardware-Inspired Themes
 // ============================================================================
 ModelTheme VariMu670AudioProcessorEditor::getThemeForModel (int modelIndex)
 {
     switch (modelIndex)
     {
-        case 1: // MAN-MU (Silver-Blue Mastering Faceplate)
+        case 1: // MAN-MU
             return {
                 "MAN-MU", "MASTERING VARIABLE-MU  |  BY JOAQUIN BONILLA",
                 juce::Colour (0xffdbe6f2), juce::Colour (0xffb7c9de),
@@ -473,7 +474,7 @@ ModelTheme VariMu670AudioProcessorEditor::getThemeForModel (int modelIndex)
                 false
             };
 
-        case 2: // U-176 (Warm Cream & Copper)
+        case 2: // U-176
             return {
                 "U-176", "VARIABLE-BIAS TUBE LIMITER  |  BY JOAQUIN BONILLA",
                 juce::Colour (0xfff5efe2), juce::Colour (0xffe3d6be),
@@ -487,7 +488,7 @@ ModelTheme VariMu670AudioProcessorEditor::getThemeForModel (int modelIndex)
                 false
             };
 
-        case 3: // AL-436 (British Studio Olive-Green & Brass)
+        case 3: // AL-436
             return {
                 "AL-436", "BRITISH VINTAGE VARI-MU  |  BY JOAQUIN BONILLA",
                 juce::Colour (0xff3c4c43), juce::Colour (0xff26332c),
@@ -501,7 +502,7 @@ ModelTheme VariMu670AudioProcessorEditor::getThemeForModel (int modelIndex)
                 true
             };
 
-        case 4: // STA-LVL (Broadcast Steel Grey & Warm Amber)
+        case 4: // STA-LVL
             return {
                 "STA-LVL", "BROADCAST 6386 TUBE LEVELER  |  BY JOAQUIN BONILLA",
                 juce::Colour (0xff333842), juce::Colour (0xff20242b),
@@ -515,7 +516,7 @@ ModelTheme VariMu670AudioProcessorEditor::getThemeForModel (int modelIndex)
                 true
             };
 
-        default: // 0: FAIR-670 (Signature Pearl White & Champagne Gold)
+        default: // 0: FAIR-670
             return {
                 "FAIR-670", "SIGNATURE VARI-MU MASTERING  |  BY JOAQUIN BONILLA",
                 juce::Colour (0xfffafbfc), juce::Colour (0xffe8ecf2),
@@ -532,14 +533,18 @@ ModelTheme VariMu670AudioProcessorEditor::getThemeForModel (int modelIndex)
 }
 
 // ============================================================================
-// Main Plugin Editor (920 x 520)
+// Main Plugin Editor (960 x 540)
 // ============================================================================
 VariMu670AudioProcessorEditor::VariMu670AudioProcessorEditor (VariMu670AudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     setLookAndFeel (&studioLnf);
 
-    addAndMakeVisible (vuMeter);
+    savedStateA = audioProcessor.apvts.copyState();
+    savedStateB = audioProcessor.apvts.copyState();
+
+    addAndMakeVisible (vuMeterL);
+    addAndMakeVisible (vuMeterR);
     addAndMakeVisible (inMeter);
     addAndMakeVisible (outMeter);
 
@@ -548,7 +553,7 @@ VariMu670AudioProcessorEditor::VariMu670AudioProcessorEditor (VariMu670AudioProc
     presetMenuBtn.onClick = [this] { openPresetMenu(); };
     addAndMakeVisible (presetMenuBtn);
     registerTooltip (presetMenuBtn, "PRESETS JOAQUIN BONILLA",
-                     "Abre los presets por categoria (Voces, Pianos, Percusion, Mix Bus) y tus presets guardados.");
+                     "Abre presets por categoria (Voces, Reverbs y FX, Pianos, Percusion, Mix Bus) y tus presets guardados.");
 
     prevPresetBtn.onClick = [this] { stepFactoryPreset (-1); };
     nextPresetBtn.onClick = [this] { stepFactoryPreset ( 1); };
@@ -557,7 +562,29 @@ VariMu670AudioProcessorEditor::VariMu670AudioProcessorEditor (VariMu670AudioProc
     addAndMakeVisible (nextPresetBtn);
     addAndMakeVisible (savePresetBtn);
     registerTooltip (savePresetBtn, "GUARDAR PRESET",
-                     "Guarda tu configuracion actual en tu PC para usarla en otras sesiones.");
+                     "Guarda tu configuracion actual en tu PC para cargarla en cualquier proyecto.");
+
+    abToggleBtn.onClick = [this] { toggleABState(); };
+    abCopyBtn.onClick   = [this] { copyABState(); };
+    addAndMakeVisible (abToggleBtn);
+    addAndMakeVisible (abCopyBtn);
+    registerTooltip (abToggleBtn, "COMPARADOR A / B",
+                     "Alterna al instante entre dos configuraciones (A y B) para comparar tus ajustes.");
+    registerTooltip (abCopyBtn, "COPIAR A -> B",
+                     "Copia tu ajuste actual a la otra ranura (A o B) para hacer cambios sin perder lo anterior.");
+
+    tubeButton.onClick = [this]
+    {
+        if (auto* param = audioProcessor.apvts.getParameter ("tube_type"))
+        {
+            const int cur  = static_cast<int> (std::round (audioProcessor.apvts.getRawParameterValue ("tube_type")->load()));
+            const int next = (cur + 1) % 3;
+            param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (next)));
+        }
+    };
+    addAndMakeVisible (tubeButton);
+    registerTooltip (tubeButton, "SELECTOR DE VALVULA (TUBE SWAP)",
+                     "6386: cremoso clasico. 6BC8: limpio de mastering con mas headroom. 6BA6: mas garra y armonicos.");
 
     osButton.onClick = [this]
     {
@@ -570,16 +597,16 @@ VariMu670AudioProcessorEditor::VariMu670AudioProcessorEditor (VariMu670AudioProc
     };
     addAndMakeVisible (osButton);
     registerTooltip (osButton, "OVERSAMPLING HQ (2X A 16X)",
-                     "Sube la calidad interna hasta 16x en 64-bit para eliminar aliasing. Mas alto = sonido mas analogo y mas CPU.");
+                     "Calidad interna hasta 16x en 64-bit para eliminar aliasing. Mas alto = sonido mas analogo y mas CPU.");
 
     // 5 Circuit Emulation Buttons
     const char* modelLabels[5] = { "FAIR-670", "MAN-MU", "U-176", "AL-436", "STA-LVL" };
     const char* modelTips[5] = {
-        "Inspirado en el clasico 670: balanceado, calido y con pegamento de estudio para voces, pianos y mezcla.",
-        "Inspirado en el famoso Vari-Mu azul de mastering: super limpio, abierto y con enorme headroom.",
-        "Inspirado en el clasico 176: ataque mas rapido y pegada rica en medios, ideal para voces y congas.",
+        "Inspirado en el clasico 670: balanceado, calido y con pegamento de estudio para voces, reverbs y mezcla.",
+        "Inspirado en el Vari-Mu azul de mastering: super limpio, abierto y perfecto para bus y ducking de reverb.",
+        "Inspirado en el clasico 176: ataque mas rapido y pegada rica en medios para voces, pianos y congas.",
         "Inspirado en el 436 britanico: hierro grueso, saturacion vintage y caracter denso para timbales y buses.",
-        "Inspirado en el clasico Sta-Level de broadcast: compresion super cremosa y gorda para voces y bajo."
+        "Inspirado en el Sta-Level de broadcast: compresion super cremosa y gorda para voces, delays y bajo."
     };
 
     for (int i = 0; i < 5; ++i)
@@ -595,84 +622,94 @@ VariMu670AudioProcessorEditor::VariMu670AudioProcessorEditor (VariMu670AudioProc
         registerTooltip (modelBtns[i], juce::String ("EMULACION ") + modelLabels[i], modelTips[i]);
     }
 
-    // 5 Hardware Switches
-    limitButton.setComponentID   ("limit");
-    msButton.setComponentID      ("ms_mode");
-    autoRelButton.setComponentID ("auto_rel");
-    analogButton.setComponentID  ("analog_on");
-    bypassButton.setComponentID  ("bypass");
+    // 8 Hardware Mode Toggles + Bypass
+    limitButton.setComponentID    ("limit");
+    msButton.setComponentID       ("ms_mode");
+    autoRelButton.setComponentID  ("auto_rel");
+    extScButton.setComponentID    ("ext_sc");
+    scListenButton.setComponentID ("sc_listen");
+    autoGainButton.setComponentID ("auto_gain");
+    clipperButton.setComponentID  ("clipper");
+    analogButton.setComponentID   ("analog_on");
+    bypassButton.setComponentID   ("bypass");
 
-    limitButton.setClickingTogglesState   (true);
-    msButton.setClickingTogglesState      (true);
-    autoRelButton.setClickingTogglesState (true);
-    analogButton.setClickingTogglesState  (true);
-    bypassButton.setClickingTogglesState  (true);
-
-    addAndMakeVisible (limitButton);
-    addAndMakeVisible (msButton);
-    addAndMakeVisible (autoRelButton);
-    addAndMakeVisible (analogButton);
-    addAndMakeVisible (bypassButton);
+    juce::ToggleButton* allToggles[] = {
+        &limitButton, &msButton, &autoRelButton, &extScButton, &scListenButton,
+        &autoGainButton, &clipperButton, &analogButton, &bypassButton
+    };
+    for (auto* t : allToggles)
+    {
+        t->setClickingTogglesState (true);
+        addAndMakeVisible (*t);
+    }
 
     registerTooltip (limitButton, "COMPRESS / LIMIT",
                      "Cambia entre compresion suave musical (COMPRESS) o control firme de picos fuertes (LIMIT).");
     registerTooltip (msButton, "STEREO / MID-SIDE",
-                     "STEREO comprime ambos canales juntos. MID/SIDE comprime el centro (voz/bajo) aparte de los lados.");
-    registerTooltip (autoRelButton, "DUAL REL / MANUAL REL",
-                     "DUAL REL usa doble condensador: suelta rapido en golpes cortos y sostiene suave en notas largas.");
+                     "STEREO comprime L y R juntos. MID/SIDE comprime el centro (voz/bajo) separado de los lados.");
+    registerTooltip (autoRelButton, "DUAL REL / MANUAL",
+                     "DUAL REL usa doble condensador: recupera rapido en golpes cortos y sostiene suave en notas largas.");
+    registerTooltip (extScButton, "INT SC / EXT SC (SIDECHAIN REASON)",
+                     "Activa la entrada trasera Sidechain de Reason para hacer ducking de reverbs, delays o bombos.");
+    registerTooltip (scListenButton, "SC LISTEN (ESCUCHAR SIDECHAIN)",
+                     "Te deja escuchar exactamente la senal que esta disparando la compresion (ideal para ajustar SC HPF).");
+    registerTooltip (autoGainButton, "AUTO GAIN (COMPENSACION)",
+                     "Compensa automaticamente el volumen perdido al comprimir para comparar el color sin enganos.");
+    registerTooltip (clipperButton, "SOFT CLIPPER DE SALIDA",
+                     "Recorta picos fugaces de forma analoga suave a -0.3 dB. Ideal para timbales y voces con mucha dinamica.");
     registerTooltip (analogButton, "ANALOG ON / DIGITAL",
-                     "Activa la deriva termica real, crosstalk entre canales y piso analogo ultra sutil de las valvulas.");
+                     "Activa deriva termica de valvulas, crosstalk entre canales y piso analogo ultra sutil.");
     registerTooltip (bypassButton, "ACTIVE / BYPASS",
                      "Prende o apaga el compresor sin clics para comparar facil el antes y despues de tu audio.");
 
-    // 12 Knobs with Latin-American Spanish Tooltips
-    setupKnob (inputSlider,    inputLabel,    "INPUT",      " dB",
+    // 12 Knobs with Double-Click Reset + Latin-American Spanish Tooltips
+    setupKnob (inputSlider,    inputLabel,    "INPUT",      " dB",   0.0,
                "INPUT (ENTRADA)",
-               "Empuja la senal hacia las valvulas y transformadores. Mientras mas subas, mas comprime y da color.");
+               "Empuja la senal hacia las valvulas y transformadores. Doble clic para volver a 0 dB.");
 
-    setupKnob (outputSlider,   outputLabel,   "OUTPUT",     " dB",
+    setupKnob (outputSlider,   outputLabel,   "OUTPUT",     " dB",   0.0,
                "OUTPUT (SALIDA)",
-               "Ajusta el volumen final despues de comprimir para igualar el nivel con el sonido original.");
+               "Ajusta el volumen final despues de comprimir. Doble clic para volver a 0 dB.");
 
-    setupKnob (threshSlider,   threshLabel,   "THRESHOLD",  " dB",
+    setupKnob (threshSlider,   threshLabel,   "THRESHOLD",  " dB", -14.0,
                "THRESHOLD (UMBRAL)",
-               "Define desde que volumen empieza a comprimir. Mas a la izquierda (mas negativo) = mas compresion.");
+               "Desde que nivel empieza a comprimir (o bajar la reverb en EXT SC). Mas negativo = mas compresion.");
 
-    setupKnob (biasSlider,     biasLabel,     "DC BIAS",    " %",
+    setupKnob (biasSlider,     biasLabel,     "DC BIAS",    " %",   45.0,
                "DC BIAS (RODILLA VALVULAR)",
                "Ajusta la polarizacion del tubo: bajo es mas suave y progresivo; alto agarra los picos mas firme.");
 
-    setupKnob (scHpfSlider,    scHpfLabel,    "SC HPF",     " Hz",
+    setupKnob (scHpfSlider,    scHpfLabel,    "SC HPF",     " Hz",  80.0,
                "SC HPF (FILTRO SIDECHAIN)",
-               "Evita que el bombo o subgraves disparen bombeo. Entre 80 y 120 Hz mantiene los graves firmes.");
+               "Filtra los graves del detector (interno o externo) para evitar bombeo por bombo o subgraves.");
 
-    setupKnob (attackSlider,   attackLabel,   "ATTACK",     " ms",
+    setupKnob (attackSlider,   attackLabel,   "ATTACK",     " ms",  15.0,
                "ATTACK (ATAQUE)",
-               "Que tan rapido reacciona el compresor. Rapido controla voces; lento deja pasar el golpe de congas y timbal.");
+               "Velocidad de reaccion. Rapido (3-6 ms) ideal para ducking de reverb y voces; lento para congas.");
 
-    setupKnob (releaseSlider,  releaseLabel,  "RELEASE",    " ms",
+    setupKnob (releaseSlider,  releaseLabel,  "RELEASE",    " ms", 250.0,
                "RELEASE (RECUPERACION)",
-               "Tiempo que tarda en soltar la compresion. Rapido da energia; lento da pegamento suave y estable.");
+               "Cuanto tarda en volver a subir. En reverbs define que tan rapido aparece la cola al terminar la frase.");
 
-    setupKnob (headroomSlider, headroomLabel, "HEADROOM",   " dB",
+    setupKnob (headroomSlider, headroomLabel, "HEADROOM",   " dB", -18.0,
                "HEADROOM (CALIBRACION)",
-               "Calibra que tan caliente trabaja el circuito interno. Subirlo satura mas las valvulas sin subir el volumen.");
+               "Calibra que tan caliente trabaja el circuito interno. Subirlo da mas color sin disparar el volumen.");
 
-    setupKnob (warmthSlider,   warmthLabel,   "TUBE DRIVE", " %",
+    setupKnob (warmthSlider,   warmthLabel,   "TUBE DRIVE", " %",   35.0,
                "TUBE DRIVE (SATURACION VALVULAR)",
-               "Agrega calor y armonicos pares e impares de las valvulas push-pull para darle grosor al sonido.");
+               "Agrega calor y armonicos de las valvulas push-pull para darle cuerpo y presencia al audio.");
 
-    setupKnob (ironSlider,     ironLabel,     "TRAFO IRON", " %",
+    setupKnob (ironSlider,     ironLabel,     "TRAFO IRON", " %",   45.0,
                "TRAFO IRON (HIERRO DE TRANSFORMADOR)",
-               "Saturacion magnetica con histeresis en entrada y salida: suma peso real en graves y cuerpo analogo.");
+               "Saturacion magnetica con histeresis en entrada y salida: suma peso en graves y textura analoga.");
 
-    setupKnob (airSlider,      airLabel,      "TRAFO AIR",  " dB",
+    setupKnob (airSlider,      airLabel,      "TRAFO AIR",  " dB",   0.8,
                "TRAFO AIR (AIRE DE TRANSFORMADOR)",
-               "Brillo sedoso en agudos altos propio del transformador de salida. Ideal para abrir voces y timbal.");
+               "Brillo sedoso en agudos altos del transformador de salida. Increible para reverbs, voces y timbal.");
 
-    setupKnob (mixSlider,      mixLabel,      "MIX",        " %",
+    setupKnob (mixSlider,      mixLabel,      "MIX",        " %",  100.0,
                "MIX (MEZCLA PARALELA)",
-               "Mezcla el audio original con el comprimido sin problemas de fase. Perfecto para compresion paralela.");
+               "Mezcla el audio original con el procesado en perfecta fase. Ideal para compresion paralela.");
 
     auto& apvts = audioProcessor.apvts;
     inputAtt    = std::make_unique<SliderAtt> (apvts, "input",    inputSlider);
@@ -688,19 +725,23 @@ VariMu670AudioProcessorEditor::VariMu670AudioProcessorEditor (VariMu670AudioProc
     airAtt      = std::make_unique<SliderAtt> (apvts, "air",      airSlider);
     mixAtt      = std::make_unique<SliderAtt> (apvts, "mix",      mixSlider);
 
-    limitAtt   = std::make_unique<ButtonAtt> (apvts, "limit",     limitButton);
-    msAtt      = std::make_unique<ButtonAtt> (apvts, "ms_mode",   msButton);
-    autoRelAtt = std::make_unique<ButtonAtt> (apvts, "auto_rel",  autoRelButton);
-    analogAtt  = std::make_unique<ButtonAtt> (apvts, "analog_on", analogButton);
-    bypassAtt  = std::make_unique<ButtonAtt> (apvts, "bypass",    bypassButton);
+    limitAtt    = std::make_unique<ButtonAtt> (apvts, "limit",     limitButton);
+    msAtt       = std::make_unique<ButtonAtt> (apvts, "ms_mode",   msButton);
+    autoRelAtt  = std::make_unique<ButtonAtt> (apvts, "auto_rel",  autoRelButton);
+    extScAtt    = std::make_unique<ButtonAtt> (apvts, "ext_sc",    extScButton);
+    scListenAtt = std::make_unique<ButtonAtt> (apvts, "sc_listen", scListenButton);
+    autoGainAtt = std::make_unique<ButtonAtt> (apvts, "auto_gain", autoGainButton);
+    clipperAtt  = std::make_unique<ButtonAtt> (apvts, "clipper",   clipperButton);
+    analogAtt   = std::make_unique<ButtonAtt> (apvts, "analog_on", analogButton);
+    bypassAtt   = std::make_unique<ButtonAtt> (apvts, "bypass",    bypassButton);
 
-    // Add floating tooltip overlay last so it always renders above all controls
     addAndMakeVisible (tooltipOverlay);
 
     applyCurrentTheme (static_cast<int> (std::round (apvts.getRawParameterValue ("model")->load())));
     updateOversamplingButtonLabel (static_cast<int> (std::round (apvts.getRawParameterValue ("oversampling")->load())));
+    updateTubeButtonLabel (static_cast<int> (std::round (apvts.getRawParameterValue ("tube_type")->load())));
 
-    setSize (920, 520);
+    setSize (960, 540);
     startTimerHz (30);
 }
 
@@ -708,6 +749,36 @@ VariMu670AudioProcessorEditor::~VariMu670AudioProcessorEditor()
 {
     stopTimer();
     setLookAndFeel (nullptr);
+}
+
+void VariMu670AudioProcessorEditor::toggleABState()
+{
+    if (! isSlotB)
+    {
+        savedStateA = audioProcessor.apvts.copyState();
+        isSlotB = true;
+        if (savedStateB.isValid())
+            audioProcessor.apvts.replaceState (savedStateB.createCopy());
+        abToggleBtn.setButtonText ("B");
+        abCopyBtn.setButtonText ("B>A");
+    }
+    else
+    {
+        savedStateB = audioProcessor.apvts.copyState();
+        isSlotB = false;
+        if (savedStateA.isValid())
+            audioProcessor.apvts.replaceState (savedStateA.createCopy());
+        abToggleBtn.setButtonText ("A");
+        abCopyBtn.setButtonText ("A>B");
+    }
+}
+
+void VariMu670AudioProcessorEditor::copyABState()
+{
+    if (! isSlotB)
+        savedStateB = audioProcessor.apvts.copyState();
+    else
+        savedStateA = audioProcessor.apvts.copyState();
 }
 
 void VariMu670AudioProcessorEditor::registerTooltip (juce::Component& comp,
@@ -753,7 +824,6 @@ void VariMu670AudioProcessorEditor::mouseExit (const juce::MouseEvent& event)
 
 void VariMu670AudioProcessorEditor::mouseDown (const juce::MouseEvent&)
 {
-    // Dismiss tooltip immediately when clicking any knob or button
     activeTooltipOwner = nullptr;
     tooltipOverlay.hideImmediately();
 }
@@ -765,12 +835,20 @@ void VariMu670AudioProcessorEditor::updateOversamplingButtonLabel (int osIdx)
     osButton.setButtonText (labels[std::clamp (osIdx, 0, 3)]);
 }
 
+void VariMu670AudioProcessorEditor::updateTubeButtonLabel (int tubeIdx)
+{
+    displayedTubeIndex = tubeIdx;
+    const char* labels[3] = { "TUBO: 6386", "TUBO: 6BC8", "TUBO: 6BA6" };
+    tubeButton.setButtonText (labels[std::clamp (tubeIdx, 0, 2)]);
+}
+
 void VariMu670AudioProcessorEditor::applyCurrentTheme (int modelIndex)
 {
     displayedModelIndex = modelIndex;
     currentTheme = getThemeForModel (modelIndex);
     studioLnf.applyTheme (currentTheme);
-    vuMeter.setTheme (currentTheme);
+    vuMeterL.setTheme (currentTheme);
+    vuMeterR.setTheme (currentTheme);
 
     juce::Label* allLabels[] = {
         &inputLabel, &outputLabel, &threshLabel, &biasLabel, &scHpfLabel,
@@ -801,6 +879,9 @@ void VariMu670AudioProcessorEditor::applyCurrentTheme (int modelIndex)
     prevPresetBtn.setColour (juce::TextButton::textColourOffId, currentTheme.titleText);
     nextPresetBtn.setColour (juce::TextButton::textColourOffId, currentTheme.titleText);
     savePresetBtn.setColour (juce::TextButton::textColourOffId, currentTheme.titleText);
+    abToggleBtn.setColour   (juce::TextButton::textColourOffId, currentTheme.accent);
+    abCopyBtn.setColour     (juce::TextButton::textColourOffId, currentTheme.titleText);
+    tubeButton.setColour    (juce::TextButton::textColourOffId, currentTheme.titleText);
     osButton.setColour      (juce::TextButton::textColourOffId, currentTheme.accent);
 
     repaint();
@@ -808,11 +889,13 @@ void VariMu670AudioProcessorEditor::applyCurrentTheme (int modelIndex)
 
 void VariMu670AudioProcessorEditor::setupKnob (juce::Slider& slider, juce::Label& label,
                                                const juce::String& title, const juce::String& suffix,
+                                               double defaultVal,
                                                const juce::String& tipTitle, const juce::String& tipDesc)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 17);
     slider.setTextValueSuffix (suffix);
+    slider.setDoubleClickReturnValue (true, defaultVal);
     addAndMakeVisible (slider);
     registerTooltip (slider, tipTitle, tipDesc);
 
@@ -930,8 +1013,8 @@ void VariMu670AudioProcessorEditor::paint (juce::Graphics& g)
     for (int y = 0; y < getHeight(); y += 3)
         g.drawHorizontalLine (y, 0.0f, area.getWidth());
 
-    // Top bar
-    g.setColour (currentTheme.bayBg.withAlpha (0.88f));
+    // Top utility bar
+    g.setColour (currentTheme.bayBg.withAlpha (0.90f));
     g.fillRect (0.0f, 0.0f, area.getWidth(), 44.0f);
     g.setColour (currentTheme.bayBorder);
     g.drawLine (0.0f, 44.0f, area.getWidth(), 44.0f, 1.0f);
@@ -944,7 +1027,7 @@ void VariMu670AudioProcessorEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (frameArea.reduced (3.0f), 6.0f, 1.0f);
 
     // Lower control bay
-    auto lowerBay = juce::Rectangle<float> (22.0f, 340.0f, area.getWidth() - 44.0f, 152.0f);
+    auto lowerBay = juce::Rectangle<float> (22.0f, 342.0f, area.getWidth() - 44.0f, 170.0f);
     g.setColour (currentTheme.bayBg);
     g.fillRoundedRectangle (lowerBay, 8.0f);
     g.setColour (currentTheme.bayBorder);
@@ -959,61 +1042,67 @@ void VariMu670AudioProcessorEditor::paint (juce::Graphics& g)
     // Brand Header
     g.setColour (currentTheme.titleText);
     g.setFont (juce::Font (21.0f, juce::Font::bold));
-    g.drawText ("VARIMU", 0, 56, getWidth(), 24, juce::Justification::centred);
+    g.drawText ("VARIMU", 0, 54, getWidth(), 24, juce::Justification::centred);
 
     g.setColour (currentTheme.accent);
     g.setFont (juce::Font (10.0f, juce::Font::bold));
-    g.drawText (currentTheme.subtitle, 0, 80, getWidth(), 14, juce::Justification::centred);
+    g.drawText (currentTheme.subtitle, 0, 77, getWidth(), 14, juce::Justification::centred);
 
     // Top bar brand
-    g.setColour (currentTheme.labelText.withAlpha (0.85f));
-    g.setFont (juce::Font (11.5f, juce::Font::bold));
-    g.drawText ("JOAQUIN BONILLA AUDIO", 16, 0, 190, 44, juce::Justification::centredLeft);
+    g.setColour (currentTheme.labelText.withAlpha (0.88f));
+    g.setFont (juce::Font (11.0f, juce::Font::bold));
+    g.drawText ("JOAQUIN BONILLA AUDIO", 14, 0, 175, 44, juce::Justification::centredLeft);
 
     // Meter mini labels
     g.setColour (currentTheme.labelText.withAlpha (0.75f));
     g.setFont (juce::Font (9.0f, juce::Font::bold));
-    g.drawText ("IN",  28, 272, 22, 12, juce::Justification::centred);
-    g.drawText ("OUT", getWidth() - 50, 272, 22, 12, juce::Justification::centred);
+    g.drawText ("IN",  24, 270, 22, 12, juce::Justification::centred);
+    g.drawText ("OUT", getWidth() - 46, 270, 22, 12, juce::Justification::centred);
 }
 
 void VariMu670AudioProcessorEditor::resized()
 {
     tooltipOverlay.setBounds (getLocalBounds());
 
-    // Top Bar
-    prevPresetBtn.setBounds (220, 9,  28, 26);
-    presetMenuBtn.setBounds (252, 9, 260, 26);
-    nextPresetBtn.setBounds (516, 9,  28, 26);
-    savePresetBtn.setBounds (552, 9,  76, 26);
-    osButton.setBounds      (714, 9,  82, 26);
-    bypassButton.setBounds  (getWidth() - 108, 9, 92, 26);
+    // Top Bar (width 960)
+    prevPresetBtn.setBounds (194, 9,  26, 26);
+    presetMenuBtn.setBounds (224, 9, 240, 26);
+    nextPresetBtn.setBounds (468, 9,  26, 26);
+    savePresetBtn.setBounds (498, 9,  66, 26);
+    abToggleBtn.setBounds   (574, 9,  42, 26);
+    abCopyBtn.setBounds     (620, 9,  42, 26);
+    tubeButton.setBounds    (672, 9,  86, 26);
+    osButton.setBounds      (764, 9,  78, 26);
+    bypassButton.setBounds  (852, 9,  92, 26);
 
     // Input & Output LED Meters
-    inMeter.setBounds  (32, 118, 14, 150);
-    outMeter.setBounds (getWidth() - 46, 118, 14, 150);
+    inMeter.setBounds  (28, 114, 14, 152);
+    outMeter.setBounds (getWidth() - 42, 114, 14, 152);
 
     // Large I/O Knobs
-    inputLabel.setBounds  (64, 114, 134, 18);
-    inputSlider.setBounds (64, 134, 134, 134);
+    inputLabel.setBounds  (56, 110, 132, 18);
+    inputSlider.setBounds (56, 130, 132, 132);
 
-    outputLabel.setBounds  (getWidth() - 198, 114, 134, 18);
-    outputSlider.setBounds (getWidth() - 198, 134, 134, 134);
+    outputLabel.setBounds  (getWidth() - 188, 110, 132, 18);
+    outputSlider.setBounds (getWidth() - 188, 130, 132, 132);
 
-    // Center VU Meter
-    vuMeter.setBounds (292, 102, 336, 148);
+    // Dual Center VU Meters (L/MID & R/SIDE)
+    vuMeterL.setBounds (214, 98, 258, 142);
+    vuMeterR.setBounds (488, 98, 258, 142);
 
-    // 5 Circuit Emulation Buttons directly under VU Meter
-    const int mBarX = 224, mBarY = 260, mGap = 7, mW = 89, mH = 24;
+    // 5 Circuit Emulation Buttons
+    const int mBarX = 224, mBarY = 252, mGap = 8, mW = 96, mH = 24;
     for (int i = 0; i < 5; ++i)
         modelBtns[i].setBounds (mBarX + i * (mW + mGap), mBarY, mW, mH);
 
-    // 4 Hardware Mode Toggles under circuit selector
-    const int tBarX = 250, tBarY = 294, tGap = 8, tW = 99, tH = 24;
-    limitButton.setBounds   (tBarX + 0 * (tW + tGap), tBarY, tW, tH);
-    msButton.setBounds      (tBarX + 1 * (tW + tGap), tBarY, tW, tH);
-    autoRelButton.setBounds (tBarX + 2 * (tW + tGap), tBarY, tW, tH);
-    analogButton.setBounds  (tBarX + 3 * (tW + tGap), tBarY, tW, tH);
+    // 8 Hardware Mode Toggles in 1 clean symmetrical row
+    juce::ToggleButton* rowToggles[8] = {
+        &limitButton, &msButton, &autoRelButton, &extScButton,
+        &scListenButton, &autoGainButton, &clipperButton, &analogButton
+    };
+    const int tStartX = 36, tY = 294, tW = 104, tGap = 8, tH = 24;
+    for (int i = 0; i < 8; ++i)
+        rowToggles[i]->setBounds (tStartX + i * (tW + tGap), tY, tW, tH);
 
     // Lower Control Bay: 10 Precision Knobs
     juce::Slider* bottomSliders[] = {
@@ -1032,8 +1121,8 @@ void VariMu670AudioProcessorEditor::resized()
     for (int i = 0; i < 10; ++i)
     {
         const int x = marginX + i * colW;
-        bottomLabels[i]->setBounds  (x, 350, colW, 18);
-        bottomSliders[i]->setBounds (x + 1, 370, colW - 2, 104);
+        bottomLabels[i]->setBounds  (x, 354, colW, 18);
+        bottomSliders[i]->setBounds (x + 1, 374, colW - 2, 118);
     }
 }
 
@@ -1047,7 +1136,18 @@ void VariMu670AudioProcessorEditor::timerCallback()
     if (osNow != displayedOsIndex)
         updateOversamplingButtonLabel (osNow);
 
-    vuMeter.setState (audioProcessor.getGainReductionDb(), audioProcessor.isBypassedNow());
+    const int tubeNow = static_cast<int> (std::round (audioProcessor.apvts.getRawParameterValue ("tube_type")->load()));
+    if (tubeNow != displayedTubeIndex)
+        updateTubeButtonLabel (tubeNow);
+
+    const bool msNow = audioProcessor.apvts.getRawParameterValue ("ms_mode")->load() > 0.5f;
+    vuMeterL.setChannelLabel (msNow ? "MID  GAIN REDUCTION"  : "L  GAIN REDUCTION");
+    vuMeterR.setChannelLabel (msNow ? "SIDE  GAIN REDUCTION" : "R  GAIN REDUCTION");
+
+    const bool bypassed = audioProcessor.isBypassedNow();
+    vuMeterL.setState (audioProcessor.getGainReductionLeftDb(),  bypassed);
+    vuMeterR.setState (audioProcessor.getGainReductionRightDb(), bypassed);
+
     inMeter.setLevelDb  (audioProcessor.getInputLevelDb());
     outMeter.setLevelDb (audioProcessor.getOutputLevelDb());
     tooltipOverlay.tickFade();

@@ -1,10 +1,6 @@
-# VariMu by Joaquin Bonilla v4.0 ULTRA (VST3)
+# VariMu by Joaquin Bonilla v5.0 PRO (VST3)
 
-Motor analógico de máxima precisión en **64-bit internos** con **Oversampling Linear-Phase FIR hasta 16x**, 5 emulaciones clásicas con cambio automático de color y tooltips flotantes en español latino.
-
-## 5 Emulaciones incluidas
-- **FAIR-670** (Blanco perlado y dorado champán)
-- **MAN-MU** (Azul plateado metálico de mastering)
-- **U-176** (Crema clásico y cobre)
-- **AL-436** (Verde estudio británico y latón)
-- **STA-LVL** (Gris acero broadcast y ámbar)
+- **Sidechain Trasero para Reason (`EXT SC` + `SC LISTEN`):** Bus auxiliar de entrada estéreo compatible con el panel trasero del rack de Reason (presiona `Tab` para cablear audio externo y hacer ducking de reverbs, delays o bombos).
+- **Categoría `Reverbs y FX` en Presets:** Presets listos para *Reverb Ducking Vocal (Ext SC)*, *Reverb Cola Sedosa y Larga*, *Reverb Percusión / Timbal (Ext)* y *Delay Vocal Limpio (Ext SC)*.
+- **Doble Medidor VU (L/R o MID/SIDE)**, **Selector de Válvulas (`6386 / 6BC8 / 6BA6`)**, **Auto-Gain**, **Soft Clipper de Salida**, **Comparador A/B**, **Doble clic para resetear perillas** y **Tooltips flotantes en español latino**.
+- **Motor 64-bit con Oversampling FIR Linear-Phase hasta 16x** y **5 emulaciones** (`FAIR-670`, `MAN-MU`, `U-176`, `AL-436`, `STA-LVL`) con cambio dinámico de color.
